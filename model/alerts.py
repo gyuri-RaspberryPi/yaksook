@@ -18,6 +18,7 @@ class AlertCenter:
         self.db = db
         self.notifier = notifier
         self.get_settings = get_settings
+        self.on_new = None  # 새 알림이 생기면 불러 줄 함수 (시연 화면 기록용)
 
     # ------------------------------------------------------------ 알림
     def raise_alert(self, type_, level, message, now: datetime, dedupe_key=None):
@@ -28,7 +29,10 @@ class AlertCenter:
         if not changed:
             return None
         self.notifier.send(level, message, enabled=self.get_settings().get("telegramEnabled", False))
-        return self.get(rid)
+        alert = self.get(rid)
+        if self.on_new:
+            self.on_new(alert)
+        return alert
 
     def get(self, alert_id):
         row = self.db.one("SELECT * FROM alerts WHERE id = ?", (alert_id,))

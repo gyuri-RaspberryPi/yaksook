@@ -1,0 +1,13 @@
+{# 앱(PWA)으로 설치되게 하는 공통 head. 각 화면에서 include 합니다.
+   station 화면은 manifest-station.json(가로·전체화면), 나머지는 manifest-guardian.json #}
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#a9d6f2">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest-station.json' if station else 'manifest-guardian.json') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon.png') }}">
+  <!-- 아이폰: 사파리 공유 → 홈 화면에 추가 하면 주소창 없는 앱으로 열림 -->
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="{{ '약속 스테이션' if station else '약속' }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">

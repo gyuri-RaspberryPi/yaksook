@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>약속 - 시연 화면</title>
+{% with station=False %}{% include "_app_head.html" %}{% endwith %}
+</head>
+<!-- 발표용 화면: 프로젝터에 띄워 두고 센서 값 -> 판정 -> 안내·알림이 이어지는 모습을 보여 줍니다 -->
+<body class="demo" data-page="demo">
+  <header class="d-top">
+    <a class="logo" href="/guardian"><img src="/static/icons/logo-mark.png" alt="">약속 <small>시연</small></a>
+    <span class="mode" id="dMode">연결 중…</span>
+    <span class="activity" id="dActivity">—</span>
+    <span class="d-clock" id="dClock">--:--:--</span>
+    <button class="btn small ghost" id="zeroBtn" title="자이로를 평평하게 놓고 누르세요">자이로 기준 잡기</button>
+    <button class="btn small ghost" id="resetBtn">시연 초기화</button>
+    <button class="btn small" id="voiceBtn">음성 켜기</button>
+  </header>
+
+  <main class="d-grid">
+    <!-- 1. 스테이션 화면 (어르신이 보는 것) -->
+    <section class="pane station-pane" id="stationPane">
+      <h3>스테이션 화면 <span class="sub">어르신이 보는 화면</span></h3>
+      <div class="d-msg" id="dMsg">{{ name }}, 안녕하세요.</div>
+      <div class="d-slots" id="dSlots"></div>
+    </section>
+
+    <!-- 2. 센서 4개 -->
+    <section class="pane">
+      <h3>센서 <span class="sub">실시간 값</span></h3>
+      <div class="sensors">
+        <div class="sensor-card" id="cardU">
+          <div class="s-name">초음파 <small>사람 다가옴</small></div>
+          <div class="s-val" id="uVal">—</div>
+          <div class="meter"><i id="uBar"></i></div>
+          <div class="s-state" id="uState">—</div>
+        </div>
+        <div class="sensor-card" id="cardG">
+          <div class="s-name">자이로 <small>뚜껑</small></div>
+          <div class="s-val" id="gVal">—</div>
+          <div class="lid-gauge"><span class="box"></span><span class="lid" id="gLid"></span></div>
+          <div class="s-state" id="gState">—</div>
+        </div>
+        <div class="sensor-card" id="cardC">
+          <div class="s-name">압력 FSR <small>물컵</small></div>
+          <div class="s-val" id="cVal">—</div>
+          <div class="s-state" id="cState">—</div>
+        </div>
+        <div class="sensor-card" id="cardL">
+          <div class="s-name">로드셀 <small>꺼낸 알 수</small></div>
+          <div class="s-val" id="lVal">—</div>
+          <div class="s-state" id="lState">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 판정 흐름 -->
+    <section class="pane">
+      <h3>판정 흐름 <span class="sub">센서 → 안내 → 보호자 알림</span></h3>
+      <div class="d-log" id="dLog"><div class="muted">불러오는 중…</div></div>
+    </section>
+  </main>
+
+  <footer class="d-bottom">
+    <span class="muted">센서 대신 누르기</span>
+    <button class="btn small ghost" data-sim="approach">약통 앞에 옴</button>
+    <button class="btn small ghost" data-sim="open">뚜껑 열림</button>
+    <span class="sep"></span>
+    <span class="muted">로드셀 대신</span>
+    <button class="btn small" data-sim="measured?pills=1">1알 꺼냄</button>
+    <button class="btn small" data-sim="measured?pills=2">2알 꺼냄</button>
+    <button class="btn small" data-sim="measured?pills=4">4알 꺼냄</button>
+    <button class="btn small ghost" data-sim="measured?pills=-10">10알 보충</button>
+    <span class="sep"></span>
+    <button class="btn small ghost" data-sim="cup?heldSec=3">물컵 들었다 놓음</button>
+  </footer>
+
+  <audio id="chime" src="{{ url_for('static', filename='sounds/chime.wav') }}" preload="auto"></audio>
+  <audio id="alarm" src="{{ url_for('static', filename='sounds/alert.wav') }}" preload="auto"></audio>
+  <script src="{{ url_for('static', filename='js/live.js') }}"></script>
+</body>
+</html>

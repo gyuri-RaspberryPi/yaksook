@@ -10,6 +10,7 @@
   보호자 화면    http://<라즈베리파이 IP>:5000/guardian
   처방·설정      http://<라즈베리파이 IP>:5000/register
   주간 리포트    http://<라즈베리파이 IP>:5000/report
+  시연 화면      http://<라즈베리파이 IP>:5000/demo   (센서 값, 판정 흐름, 시연 버튼)
 """
 
 import argparse
@@ -28,6 +29,7 @@ from model import schedule as sched
 from model.alerts import AlertCenter
 from model.database import Database, iso
 from model.detector import Detector
+from model.live import Live
 from model.notifier import Notifier
 from sensor import Health
 
@@ -86,8 +88,15 @@ def create_app(db_path=None, hardware=False, demo=False, start_threads=True):
     def reload_schedule():
         cache["loaded"] = False
 
+    live = Live("hardware" if hardware else "simulation")
+
+    def publish(g):
+        """스테이션 안내: 번호를 붙여 기록(/api/live)하고 SSE로도 보냄"""
+        hub.publish(live.guidance(g))
+
     alerts = AlertCenter(db, notifier, get_settings)
-    detector = Detector(db, alerts, hub.publish, get_schedule, get_settings, started_at=datetime.now())
+    alerts.on_new = lambda a: live.add("alert", f"보호자 알림 · {a['message']}", a["level"])
+    detector = Detector(db, alerts, publish, get_schedule, get_settings, started_at=datetime.now())
 
     if demo:
         _seed_demo(db)
@@ -95,7 +104,7 @@ def create_app(db_path=None, hardware=False, demo=False, start_threads=True):
     hw = None
     if hardware:
         from sensor import start_hardware
-        hw = start_hardware(detector, health, db)
+        hw = start_hardware(detector, health, db, live)
 
     if start_threads:
         def ticker():
@@ -110,7 +119,7 @@ def create_app(db_path=None, hardware=False, demo=False, start_threads=True):
                 time.sleep(1)
         threading.Thread(target=ticker, daemon=True, name="ticker").start()
 
-    app.config.update(DB=db, DETECTOR=detector, HUB=hub, ALERTS=alerts)
+    app.config.update(DB=db, DETECTOR=detector, HUB=hub, ALERTS=alerts, LIVE=live)
 
     # ================================================================ 화면
     @app.get("/")
@@ -128,6 +137,19 @@ def create_app(db_path=None, hardware=False, demo=False, start_threads=True):
     @app.get("/report")
     def page_report():
         return render_template("report.html")
+
+    @app.get("/demo")
+    def page_demo():
+        return render_template("demo.html", name=get_settings()["callName"])
+
+    # 앱(PWA) 설치용 서비스 워커: 사이트 전체(/)를 담당하려면 루트 주소에서 내려줘야 함
+    @app.get("/sw.js")
+    def service_worker():
+        res = app.send_static_file("js/sw.js")
+        res.headers["Content-Type"] = "application/javascript; charset=utf-8"
+        res.headers["Cache-Control"] = "no-cache"
+        res.headers["Service-Worker-Allowed"] = "/"
+        return res
 
     # ================================================================ 처방
     @app.get("/api/schedule/<int:schedule_id>")
@@ -341,19 +363,61 @@ def create_app(db_path=None, hardware=False, demo=False, start_threads=True):
         return Response(stream(), mimetype="text/event-stream",
                         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
+    # ================================================================ 실시간 상태 (시연 화면, 보호자 안부)
+    @app.get("/api/live")
+    def get_live():
+        return jsonify(live.snapshot(datetime.now()))
+
+    @app.post("/api/gyro/zero")
+    def gyro_zero():
+        """지금 자이로 자세를 '뚜껑 닫힘' 기준으로 다시 잡기"""
+        if not (hw and hw.gyro):
+            return err(409, "HARDWARE_UNAVAILABLE", "자이로 센서가 연결되어 있지 않습니다.")
+        hw.rezero_gyro()
+        live.add("sensor", "자이로 · 지금 자세를 '닫힘' 기준으로 다시 잡았어요")
+        return jsonify({"ok": True})
+
     # ================================================================ 시연용 가짜 센서
+    @app.post("/api/sim/reset")
+    def sim_reset():
+        """시연 초기화: 오늘 기록·알림·움직임을 지우고 처음 상태로"""
+        day = date.today().isoformat()
+        db.execute("DELETE FROM records WHERE date = ?", (day,))
+        db.execute("DELETE FROM events WHERE date = ?", (day,))
+        db.execute("DELETE FROM activity WHERE date = ?", (day,))
+        db.execute("DELETE FROM alerts WHERE created_at LIKE ?", (day + "%",))
+        detector.reset()
+        live.clear()
+        if demo:
+            _seed_demo(db)
+            reload_schedule()
+        s = get_schedule()
+        slot = s.current_slot(datetime.now()) if s else None
+        live.add("say", "시연을 처음부터 시작합니다." + (f" 지금은 {slot['slot']} 약 시간이에요." if slot else ""))
+        return jsonify({"ok": True, "slots": s.to_dict()["slots"] if s else []})
+
     @app.post("/api/sim/<name>")
     def simulate(name):
         now = datetime.now()
+        tag = "(시연 버튼)"
         if name == "approach":
+            live.sim_near(now)
+            live.add("sensor", f"초음파{tag} · 약통 앞에 사람이 왔어요", plain="약통 앞에 오셨어요", now=now)
             return jsonify(detector.approach(now))
         if name == "open":
+            live.set("gyro", lidOpen=True)
+            live.add("sensor", f"자이로{tag} · 뚜껑 열림", plain="약통 뚜껑을 여셨어요", now=now)
             return jsonify(detector.lid_open(now))
         if name == "measured":
             try:
                 pills = int(request.args.get("pills", ""))
             except ValueError:
                 return err(400, "INVALID_PILLS", "pills는 정수여야 합니다.", "pills")
+            if not hw or not hw.gyro:
+                live.set("gyro", lidOpen=False)
+            what = f"{-pills}알 보충" if pills < 0 else f"{pills}알 꺼냄"
+            plain = "약을 채우셨어요" if pills < 0 else f"약 {pills}알을 꺼내셨어요"
+            live.add("sensor", f"로드셀{tag} · 뚜껑 닫힘, {what}", plain=plain, now=now)
             return jsonify(detector.measured(now, pills))
         if name == "cup":
             try:
@@ -361,8 +425,9 @@ def create_app(db_path=None, hardware=False, demo=False, start_threads=True):
                 assert 0.5 <= held <= 60
             except (ValueError, AssertionError):
                 return err(400, "INVALID_HELD_SEC", "heldSec는 0.5~60 사이 숫자여야 합니다.", "heldSec")
+            live.add("sensor", f"압력{tag} · 물컵을 들었다 놓음 ({held:.0f}초)", plain="물을 드셨어요", now=now)
             return jsonify(detector.cup(now, held))
-        return err(404, "UNKNOWN_SIM", "approach, open, measured, cup 중 하나입니다.")
+        return err(404, "UNKNOWN_SIM", "approach, open, measured, cup, reset 중 하나입니다.")
 
     return app
 
@@ -398,18 +463,23 @@ def _check_settings(s):
 
 
 def _demo_slots(now: datetime):
-    """발표가 몇 시에 있든 시연되도록, 지금 시각을 복약 시간으로 잡고 앞뒤로 4시간 간격 시간대를 둠"""
-    center = now.replace(second=0, microsecond=0) - timedelta(minutes=now.minute % 5)
+    """발표가 몇 시에 있든 시연되도록 지금을 '약 먹을 시간'으로 만들고, 앞뒤로 4시간 간격 시간대를 둠.
+    복약 시각은 10~15분 뒤로 잡아서, 켜자마자 정시 안내가 나가지 않고 다가옴·뚜껑 시연을 먼저 할 수 있게 함
+    (복용 가능 시간은 ±60분이라 지금도 약 먹을 시간으로 판정됨)"""
+    center = now.replace(second=0, microsecond=0) - timedelta(minutes=now.minute % 5) + timedelta(minutes=15)
+    if center.date() != now.date():  # 자정 직전이면 날짜가 넘어가지 않게 지금 시각으로
+        center = now.replace(second=0, microsecond=0) - timedelta(minutes=now.minute % 5)
     def name(h):
         return "아침" if h < 11 else "점심" if h < 16 else "저녁" if h < 21 else "밤"
-    slots, used = [], set()
-    for hours in (-4, 0, 4):
+    main = name(center.hour)
+    slots = []
+    for hours, prefix in ((-4, "이른 "), (0, ""), (4, "늦은 ")):
         t = center + timedelta(hours=hours)
         if t.date() != now.date():
             continue
         n = name(t.hour)
-        n = n if n not in used else f"{n}2"
-        used.add(n)
+        if hours and n == main:  # 이름이 겹치면 '이른 저녁', '늦은 저녁'처럼
+            n = prefix + n
         slots.append({"slot": n, "time": t.strftime("%H:%M"), "pills": 2})
     return slots
 
@@ -421,6 +491,10 @@ def _seed_demo(db):
                            "slots": _demo_slots(now)})
     sched.save(db, 1, data, now)
     print("[demo] 시연용 처방:", [f"{s['slot']} {s['time']}" for s in data["slots"]], flush=True)
+    settings = db.get_kv("settings", {})
+    if settings.get("approachCooldownMin") != 1:
+        settings["approachCooldownMin"] = 1  # 시연 중 다가옴 안내를 여러 번 보여 줄 수 있게 (기본 10분)
+        db.set_kv("settings", settings)
     if not db.get_kv("calibration"):
         db.set_kv("calibration", {"onePillG": 0.6, "noiseG": 0.15, "reliable": True, "simulated": True})
         db.set_kv("inventory", {"pillsLeft": 30, "measuredAt": iso(datetime.now())})

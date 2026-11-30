@@ -35,16 +35,74 @@ const STATUS = {
   outside: '외출 복용', missed: '미복용',
 };
 const LEVEL = { notice: '안내', warning: '경고', urgent: '긴급' };
+const hms = (isoStr) => (isoStr || '').slice(11, 19);
+
+// 스테이션 안내 받기
+// SSE로 바로 받고, 동시에 몇 초마다 /api/live로도 확인합니다.
+// (학교 와이파이·터널처럼 SSE가 막히거나 늦게 오는 네트워크 대비) 같은 안내는 번호(id)로 한 번만 처리.
+function watchGuidance(onGuidance, onLive, intervalMs = 2000) {
+  let shown = 0;
+  let primed = false;
+  const take = (g) => {
+    if (!g || !g.id || g.id <= shown) return;
+    shown = g.id;
+    onGuidance(g);
+  };
+  try {
+    const es = new EventSource('/events');
+    es.onmessage = (e) => take(JSON.parse(e.data));
+  } catch (e) { /* SSE를 못 쓰면 아래 확인만으로 동작 */ }
+  async function poll() {
+    try {
+      const r = await api('GET', '/api/live');
+      if (!r.ok) return;
+      const g = r.data.lastGuidance;
+      if (!primed) {  // 처음 열었을 때 예전 안내를 다시 말하지 않기
+        primed = true;
+        if (g) shown = Math.max(shown, g.id);
+      } else {
+        take(g);
+      }
+      if (onLive) onLive(r.data);
+    } catch (e) { /* 잠깐 끊김: 다음에 다시 */ }
+  }
+  poll();
+  setInterval(poll, intervalMs);
+}
+
+// 소리와 음성 (브라우저 정책상 한 번 눌러야 켜짐)
+function makeVoice() {
+  let on = false;
+  let rate = 0.85;
+  api('GET', '/api/settings').then((r) => { if (r.ok) rate = r.data.voiceRate; });
+  function speak(text) {
+    if (!on || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[()]/g, ''));
+    u.lang = 'ko-KR';
+    u.rate = rate;
+    setTimeout(() => speechSynthesis.speak(u), 60);  // cancel 직후 바로 말하면 크롬이 무시하는 경우가 있음
+  }
+  return {
+    get on() { return on; },
+    enable() { on = true; $('chime').play().catch(() => {}); speak('음성 안내를 시작합니다.'); },
+    disable() { on = false; if ('speechSynthesis' in window) speechSynthesis.cancel(); },
+    announce(g) {
+      if (!on) return;
+      const sound = g.level === 'alert' ? $('alarm') : $('chime');
+      sound.currentTime = 0;
+      sound.play().catch(() => {});
+      setTimeout(() => speak(g.text), 700);  // 알림음 뒤에 말하기
+    },
+  };
+}
 
 // ============================================================ 스테이션 화면 (어르신용)
 function initStation() {
   const name = document.body.dataset.name;
-  let voiceOn = false;
-  let rate = 0.85;
+  const voice = makeVoice();
   let resetTimer = null;
   let nextText = '';
-
-  api('GET', '/api/settings').then((r) => { if (r.ok) rate = r.data.voiceRate; });
 
   // 시계와 날짜
   const days = ['일', '월', '화', '수', '목', '금', '토'];
@@ -56,20 +114,9 @@ function initStation() {
   }
   setInterval(tick, 1000); tick();
 
-  // 음성 (한 번 눌러야 켜짐)
-  function speak(text) {
-    if (!voiceOn || !('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/[()]/g, ''));
-    u.lang = 'ko-KR';
-    u.rate = rate;
-    speechSynthesis.speak(u);
-  }
   $('voiceOn').onclick = () => {
-    voiceOn = true;
     $('voiceGate').remove();
-    $('chime').play().catch(() => {});
-    speak('음성 안내를 시작합니다.');
+    voice.enable();
   };
 
   function idle() {
@@ -99,22 +146,15 @@ function initStation() {
   loadToday();
   setInterval(loadToday, 30000);
 
-  // 서버에서 오는 안내 (SSE)
-  const es = new EventSource('/events');
-  es.onmessage = (e) => {
-    const g = JSON.parse(e.data);
+  // 서버에서 오는 안내 (SSE + 2초마다 확인)
+  watchGuidance((g) => {
     $('msg').textContent = g.text;
     document.body.className = `station ${g.level === 'info' ? '' : g.level}`;
-    if (voiceOn) {
-      const sound = g.level === 'alert' ? $('alarm') : $('chime');
-      sound.currentTime = 0;
-      sound.play().catch(() => {});
-      setTimeout(() => speak(g.text), 700);  // 알림음 뒤에 말하기
-    }
+    voice.announce(g);
     loadToday();
     clearTimeout(resetTimer);
     resetTimer = setTimeout(() => { resetTimer = null; idle(); }, 60000);  // 1분 뒤 기본 화면
-  };
+  });
 }
 
 // ============================================================ 보호자 화면
@@ -187,6 +227,24 @@ function initGuardian() {
       `<div class="bar ${c ? '' : 'zero'}" style="height:${c ? Math.max(6, c / max * 100) : 2}%" title="${h}시 ${c}회"></div>`).join('');
     $('lastSeen').textContent = r.data.lastSeenAt ? `마지막 움직임 ${r.data.lastSeenAt.slice(11, 16)}` : '오늘 움직임 기록 없음';
   }
+
+  // 지금 하고 있는 행동 + 최근 행동 (3초마다)
+  async function loadNow() {
+    let r;
+    try { r = await api('GET', '/api/live'); } catch (e) { return; }
+    if (!r.ok) return;
+    const a = r.data.activity;
+    const since = Math.max(0, Math.round((new Date(r.data.serverTime) - new Date(a.since)) / 60000));
+    $('nowState').className = `now now-${a.state}`;
+    $('nowState').innerHTML = `<span class="ndot"></span><b>${esc(a.text)}</b>
+      <span class="muted">${since ? `${since}분째` : '방금'}</span>`;
+    const acts = r.data.log.filter((x) => x.plain).slice(0, 5);
+    $('recentActs').innerHTML = acts.length
+      ? acts.map((x) => `<div class="act"><span class="t">${x.at.slice(11, 16)}</span>${esc(x.plain)}</div>`).join('')
+      : '<div class="muted">아직 오늘 행동 기록이 없어요.</div>';
+  }
+  loadNow();
+  setInterval(loadNow, 3000);
 
   function refresh() { loadToday(); loadAlerts(); loadInventory(); loadHealth(); loadActivity(); }
   refresh();
@@ -339,5 +397,137 @@ function initReport() {
   load();
 }
 
+// ============================================================ 시연 화면 (발표용)
+// 왼쪽: 스테이션 화면 그대로 / 가운데: 센서 4개 실시간 값 / 오른쪽: 센서 -> 판정 -> 보호자 알림 기록
+function initDemo() {
+  const voice = makeVoice();
+  const KIND = { sensor: '센서', say: '안내', alert: '보호자' };
+  let flashTimer = null;
+
+  // 시계
+  setInterval(() => {
+    const d = new Date();
+    $('dClock').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  }, 1000);
+
+  // 음성 켜기·끄기
+  $('voiceBtn').onclick = () => {
+    if (voice.on) { voice.disable(); $('voiceBtn').textContent = '음성 켜기'; $('voiceBtn').classList.remove('on'); }
+    else { voice.enable(); $('voiceBtn').textContent = '음성 켜짐'; $('voiceBtn').classList.add('on'); }
+  };
+
+  // 오늘 시간대
+  async function loadToday() {
+    const r = await api('GET', '/api/records/today');
+    if (!r.ok) { $('dSlots').innerHTML = '<span class="muted">처방 없음</span>'; return; }
+    $('dSlots').innerHTML = r.data.slots.map((s) => `
+      <div class="d-slot"><b>${esc(s.slot)}</b><span>${s.time} · ${s.pills}알</span>
+      <span class="pill st-${s.status}">${STATUS[s.status]}</span></div>`).join('');
+  }
+  loadToday();
+  setInterval(loadToday, 5000);
+
+  // 스테이션 안내
+  function showGuidance(g) {
+    $('dMsg').textContent = g.text;
+    $('stationPane').className = `pane station-pane lv-${g.level}`;
+    voice.announce(g);
+    loadToday();
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { $('stationPane').className = 'pane station-pane'; }, 60000);
+  }
+
+  // 센서 카드
+  const flashCard = (id, on) => $(id).classList.toggle('active', !!on);
+  function renderLive(d) {
+    const s = d.sensors;
+    const hw = d.mode === 'hardware';
+    $('dMode').textContent = hw ? '실제 센서 연결' : '센서 없음 · 버튼 시연';
+    $('dMode').className = `mode ${hw ? 'hw' : 'sim'}`;
+    $('dActivity').textContent = d.activity.text;
+    $('dActivity').className = `activity act-${d.activity.state}`;
+
+    const u = s.ultrasonic;
+    $('uVal').textContent = u.distanceCm == null ? '—' : `${Math.round(u.distanceCm)}cm`;
+    $('uBar').style.width = u.distanceCm == null ? '0%' : `${Math.max(3, 100 - Math.min(u.distanceCm, 150) / 1.5)}%`;
+    $('uState').textContent = u.near || d.activity.state === 'near' ? '사람 있음 (50cm 안)' : '사람 없음';
+    flashCard('cardU', u.near || d.activity.state === 'near');
+
+    const g = s.gyro;
+    $('gVal').textContent = g.tiltDeg == null ? (g.lidOpen ? '열림' : '—') : `${Math.round(g.tiltDeg)}°`;
+    $('gLid').style.transform = `rotate(${-Math.min(g.tiltDeg ?? (g.lidOpen ? 60 : 0), 90)}deg)`;
+    $('gState').textContent = g.lidOpen ? '뚜껑 열림 (30° 넘음)' : '뚜껑 닫힘';
+    flashCard('cardG', g.lidOpen);
+
+    const c = s.cup;
+    $('cVal').textContent = c.placed == null ? '—' : c.placed ? '컵 있음' : '컵 들림';
+    $('cState').textContent = c.placed === false ? '물 마시는 중' : '들었다 놓으면 물 마심 1회';
+    flashCard('cardC', c.placed === false);
+
+    const l = s.loadcell;
+    $('lVal').textContent = l.connected ? `${l.pillsLeft ?? '—'}알` : '미연결';
+    $('lState').textContent = l.connected ? '남은 알 수' : '아래 버튼으로 꺼낸 알 수 입력';
+
+    $('dLog').innerHTML = d.log.map((x) => `
+      <div class="lg lg-${x.kind} lv-${x.level}"><span class="t">${hms(x.at)}</span>
+      <span class="k">${KIND[x.kind] || x.kind}</span><span class="x">${esc(x.text)}</span></div>`).join('')
+      || '<div class="muted">센서를 움직이거나 아래 버튼을 눌러 보세요.</div>';
+  }
+
+  watchGuidance(showGuidance, renderLive, 1000);
+
+  // 버튼
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.sim) { await api('POST', `/api/sim/${t.dataset.sim}`); }
+    if (t.id === 'resetBtn' && confirm('오늘 기록과 알림을 지우고 처음부터 시연할까요?')) {
+      await api('POST', '/api/sim/reset');
+      $('dMsg').textContent = '시연을 처음부터 시작합니다.';
+      $('stationPane').className = 'pane station-pane';
+      loadToday();
+    }
+    if (t.id === 'zeroBtn') {
+      const r = await api('POST', '/api/gyro/zero');
+      if (!r.ok) alert(r.data.message);
+    }
+  });
+}
+
+// ============================================================ 앱 설치 (PWA)
+function initApp() {
+  // 서비스 워커: localhost 또는 https 에서만 동작 (그 외에는 조용히 건너뜀)
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((e) => console.warn('서비스 워커 등록 실패', e));
+  }
+
+  const btn = $('installBtn');
+  const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+  if (!btn || installed) return;
+
+  // 안드로이드 크롬·PC 크롬/엣지: 설치 창 띄우기
+  let prompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    prompt = e;
+    btn.hidden = false;
+  });
+  btn.onclick = async () => {
+    if (prompt) {
+      prompt.prompt();
+      await prompt.userChoice;
+      prompt = null;
+      btn.hidden = true;
+    } else {
+      alert('사파리 아래쪽 공유 버튼(□↑)을 누르고 "홈 화면에 추가"를 고르세요.');
+    }
+  };
+  window.addEventListener('appinstalled', () => { btn.hidden = true; });
+
+  // 아이폰·아이패드 사파리: 설치 창이 없어서 방법을 안내하는 버튼만 보여 줌
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) btn.hidden = false;
+}
+
 // ============================================================ 시작
-({ station: initStation, guardian: initGuardian, register: initRegister, report: initReport })[document.body.dataset.page]?.();
+initApp();
+({ station: initStation, guardian: initGuardian, register: initRegister, report: initReport, demo: initDemo })[document.body.dataset.page]?.();

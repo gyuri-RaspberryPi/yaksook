@@ -1,20 +1,36 @@
 """압력 센서(물컵) 단독 테스트
 
-실행: python3 test_fsr.py   (종료: Ctrl+C)
-컵을 들었다가 다시 놓으면 '물 마심 1회'가 표시됩니다.
+실행: sudo .venv/bin/python test_fsr.py   (종료: Ctrl+C)
+FSR 상태가 바뀔 때마다 바로 표시하고, 컵을 들었다 놓을 때마다 물 마심 횟수를 1씩 올립니다.
 """
 
-from signal import pause
+import time
 
 import config
-from sensor.cup import Cup
+from gpiozero import Button
 
+btn = Button(config.FSR_PIN, pull_up=None, active_state=True, bounce_time=0.05)
+count = 0
+lifted_at = None
+last = btn.is_pressed
 
-def placed(held):
-    print(f"컵 놓임 (들고 있던 시간 {held:.1f}초) -> 물 마심 1회")
+print("지금 상태:", "눌림 (컵 있음)" if last else "안 눌림 (컵 없음)")
+print("FSR을 눌렀다 떼 보세요. 상태가 바뀔 때마다 표시됩니다. (종료: Ctrl+C)\n")
 
-
-cup = Cup(config.FSR_PIN, placed)
-cup.button.when_released = lambda: (cup._lifted(), print("컵 들림"))
-print("현재 상태:", "놓임" if cup.is_placed else "들림 (컵을 올려도 이렇게 나오면 저항을 키우세요)")
-pause()
+try:
+    while True:
+        now = btn.is_pressed
+        if now != last:
+            if now:
+                if lifted_at is not None:
+                    count += 1
+                    print(f"컵 놓임 ({time.time() - lifted_at:.1f}초 들었음) -> 물 마심 {count}회")
+                else:
+                    print("컵 놓임")
+            else:
+                lifted_at = time.time()
+                print("컵 들림")
+            last = now
+        time.sleep(0.05)
+except KeyboardInterrupt:
+    print(f"\n총 물 마심 {count}회")

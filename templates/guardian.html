@@ -2,17 +2,17 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>약속 - 보호자</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% with station=False %}{% include "_app_head.html" %}{% endwith %}
 </head>
 <body data-page="guardian">
   <nav class="topbar">
-    <span class="logo">💊 약속</span>
+    <a class="logo" href="/guardian"><img src="/static/icons/logo-mark.png" alt="">약속</a>
     <a href="/guardian" class="on">보호자<span class="badge" id="unread" hidden>0</span></a>
     <a href="/register">처방·설정</a>
     <a href="/report">리포트</a>
     <a href="/">스테이션</a>
+    <button class="install" id="installBtn" hidden>앱 설치</button>
   </nav>
 
   <main class="wrap">
@@ -39,6 +39,9 @@
 
     <section class="card">
       <h2>안부 <span class="sub" id="lastSeen"></span></h2>
+      <div class="now" id="nowState"><span class="ndot"></span><b>불러오는 중…</b></div>
+      <div class="recent" id="recentActs"></div>
+      <div class="bars-title muted">오늘 시간대별 움직임</div>
       <div class="bars" id="bars"></div>
       <div class="axis"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>23시</span></div>
     </section>
@@ -46,7 +49,8 @@
     <section class="card">
       <details>
         <summary>시연용 가짜 센서</summary>
-        <p class="muted">센서 없이 이벤트를 만들어 판정과 알림을 시험합니다. 스테이션 화면에도 그대로 나옵니다.</p>
+        <p class="muted">센서 없이 이벤트를 만들어 판정과 알림을 시험합니다. 스테이션 화면에도 그대로 나옵니다.
+          발표할 때는 <a href="/demo">시연 화면</a>을 프로젝터에 띄우세요.</p>
         <div class="row">
           <button class="btn ghost small" data-sim="approach">약통 앞에 옴</button>
           <button class="btn ghost small" data-sim="open">뚜껑 열림</button>

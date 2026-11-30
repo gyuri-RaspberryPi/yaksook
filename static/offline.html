@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#a9d6f2">
+  <title>약속 - 연결 끊김</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<!-- 라즈베리파이(약통)가 꺼졌거나 다른 와이파이에 있을 때 앱이 대신 보여 주는 화면 -->
+<body>
+  <nav class="topbar"><a class="logo" href="/guardian"><img src="/static/icons/logo-mark.png" alt="">약속</a></nav>
+  <main class="wrap">
+    <section class="card offline">
+      <img src="/static/icons/icon-192.png" alt="" width="72" height="72">
+      <h2>약통 기기에 연결할 수 없어요</h2>
+      <p class="muted">약통 전원이 꺼졌거나, 휴대폰이 약통과 다른 와이파이에 연결되어 있어요.</p>
+      <ol class="muted">
+        <li>약통(라즈베리파이) 전원 불이 켜져 있는지 확인</li>
+        <li>휴대폰이 약통과 같은 와이파이인지 확인</li>
+        <li>그래도 안 되면 부모님께 전화로 안부를 확인해 주세요</li>
+      </ol>
+      <button class="btn" onclick="location.reload()">다시 연결</button>
+    </section>
+  </main>
+  <script>
+    // 연결이 돌아오면 자동으로 원래 화면으로
+    setInterval(() => fetch('/api/device/health', { cache: 'no-store' }).then((r) => r.ok && location.reload()).catch(() => {}), 10000);
+  </script>
+</body>
+</html>

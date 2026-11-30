@@ -2,9 +2,8 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>약속 - 복약 스테이션</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% with station=True %}{% include "_app_head.html" %}{% endwith %}
 </head>
 <!-- 어르신이 보는 화면: 약통 옆 태블릿이나 오래된 휴대폰에 켜 둡니다. 누를 것이 없습니다. -->
 <body class="station" data-page="station" data-name="{{ name }}">

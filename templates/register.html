@@ -2,17 +2,17 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>약속 - 처방·설정</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% with station=False %}{% include "_app_head.html" %}{% endwith %}
 </head>
 <body data-page="register">
   <nav class="topbar">
-    <span class="logo">💊 약속</span>
+    <a class="logo" href="/guardian"><img src="/static/icons/logo-mark.png" alt="">약속</a>
     <a href="/guardian">보호자</a>
     <a href="/register" class="on">처방·설정</a>
     <a href="/report">리포트</a>
     <a href="/">스테이션</a>
+    <button class="install" id="installBtn" hidden>앱 설치</button>
   </nav>
 
   <main class="wrap">

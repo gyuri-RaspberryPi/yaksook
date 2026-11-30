@@ -25,8 +25,10 @@ python3 app.py --demo
 | 보호자 | http://localhost:5000/guardian | 보호자 (휴대폰) |
 | 처방·설정 | http://localhost:5000/register | 보호자 |
 | 주간 리포트 | http://localhost:5000/report | 보호자·의사 |
+| **시연 화면** | http://localhost:5000/demo | 발표자 (프로젝터) — 센서 실시간 값, 센서 → 안내 → 보호자 알림 흐름, 시연 버튼 |
 
-- `--demo`는 **실행한 시각이 복약 시간**이 되도록 시연용 처방을 넣습니다. 발표가 몇 시든 바로 시연됩니다.
+- `--demo`는 **지금이 약 먹을 시간**이 되도록 시연용 처방을 넣습니다 (복약 시각은 10~15분 뒤로 잡아서, 켜자마자 정시 안내가 나가지 않음). 다가옴 안내 쉬는 시간도 1분으로 줄입니다.
+- 시연 화면의 **시연 초기화** 버튼은 오늘 기록·알림을 지우고 처방 시간을 다시 잡습니다. 리허설할 때마다 누르세요.
 - 스테이션 화면에서 **"음성 안내 켜기"** 를 한 번 눌러야 소리가 납니다 (브라우저 정책).
 - 보호자 화면 맨 아래 **"시연용 가짜 센서"** 버튼으로 다가옴·뚜껑 열림·2알 꺼냄·물컵을 흉내 낼 수 있습니다.
 
@@ -47,8 +49,11 @@ python3 test_ultrasonic.py     # 손을 50cm 안으로 → "다가옴!" 출력
 python3 test_gyro.py           # 뚜껑 열기/닫기 → 기울기·열림 출력
 python3 test_fsr.py            # 컵 올리기/내리기
 python3 test_loadcell.py       # 4단계 무게 보정 → DB에 저장
-python3 app.py --hardware      # 실제 센서로 서버 실행
+sudo env TZ=Asia/Seoul .venv/bin/python app.py --hardware --demo --port 5050   # 실제 센서로 서버 실행
 ```
+
+> 파이 시계가 UTC(영국 시간)이면 복약 시간이 9시간 어긋납니다. `TZ=Asia/Seoul`로 앱만 한국 시간으로 돌립니다.
+> 시연 화면의 **자이로 기준 잡기**: 자이로(뚜껑)를 닫힌 자세로 두고 누르면 그 자세를 '닫힘' 기준으로 다시 잡습니다.
 
 휴대폰은 **라즈베리파이와 같은 와이파이(핫스팟)** 에 연결하고 `http://<파이 IP>:5000/guardian` 으로 접속합니다.
 파이 IP는 `hostname -I` 로 확인합니다.
@@ -64,7 +69,22 @@ python3 app.py --hardware      # 실제 센서로 서버 실행
 
 > HC-SR04P는 3.3V로 쓰면 ECHO를 그대로 연결해도 됩니다. 5V짜리 HC-SR04라면 ECHO에 분압 저항이 꼭 필요합니다.
 
-## 3. 텔레그램 알림 (선택)
+## 3. 휴대폰·태블릿에 앱으로 설치
+
+화면을 **앱(PWA)** 으로 설치할 수 있어요. 홈 화면에 💊 아이콘이 생기고 주소창 없이 열립니다.
+
+| 기기 | 설치 방법 |
+| --- | --- |
+| 아이폰·아이패드 | 사파리로 `http://<파이 IP>:5000/guardian` 접속 → 아래 공유 버튼(□↑) → **홈 화면에 추가** |
+| 안드로이드 | 크롬 주소창에 `chrome://flags/#unsafely-treat-insecure-origin-as-secure` → `http://<파이 IP>:5000` 입력 후 **Enabled** → 크롬 재시작 → 보호자 화면 위의 **앱 설치** 버튼 |
+| 노트북 (크롬·엣지) | `http://localhost:5000/guardian` 접속 → 위쪽 **앱 설치** 버튼 또는 주소창 오른쪽 설치 아이콘 |
+
+- **보호자 앱**(`/guardian`에서 설치): 세로 화면. 아이콘을 길게 누르면 처방·설정, 리포트로 바로 갑니다.
+- **스테이션 앱**(`/`에서 설치): 가로 전체 화면. 약통 옆 태블릿에 켜 둡니다.
+- 약통(라즈베리파이)이 꺼져 있거나 다른 와이파이에 있으면 앱이 **"약통 기기에 연결할 수 없어요"** 화면을 보여 주고, 연결이 돌아오면 자동으로 원래 화면으로 돌아갑니다.
+- 안드로이드에서 크롬 설정을 바꾸는 이유: 앱 설치는 원래 `https` 주소에서만 됩니다. 집 와이파이 안에서 쓰는 `http://192.168…` 주소를 안전한 주소로 취급하게 하는 설정입니다.
+
+## 4. 텔레그램 알림 (선택)
 
 ```bash
 export MEDICINE_TELEGRAM_TOKEN="봇 토큰"
@@ -74,7 +94,7 @@ python3 app.py --hardware
 
 그다음 처방·설정 화면에서 **"텔레그램으로 휴대폰 알림 받기"** 를 켭니다. 토큰이 없으면 보호자 웹 화면 알림만 동작합니다.
 
-## 4. 테스트
+## 5. 테스트
 
 ```bash
 python3 test_fake_sensor.py
@@ -97,17 +117,24 @@ medicine/
 │   ├── detector.py        ★ 판정의 중심: 다가옴·뚜껑·무게·물컵 이벤트 → 안내/알림
 │   ├── alerts.py          알림 저장·중복 방지, 안부 확인(기상·무활동·밤 배회), 센서 고장
 │   ├── report.py          오늘 상태, 주간 리포트, 남은 약, 활동 그래프
-│   └── notifier.py        텔레그램 전송
+│   ├── notifier.py        텔레그램 전송
+│   └── live.py            실시간 상태: 센서 값, 지금 행동, 센서→안내→알림 기록 (/api/live)
 ├── sensor/
 │   ├── __init__.py        센서 4개를 묶어 0.1초마다 읽고 detector에 전달 (노션 구조에 추가한 파일)
 │   ├── ultrasonic.py      초음파: 50cm 안으로 들어온 순간 감지
 │   ├── gyro.py            자이로: 뚜껑 기울기 30° 이상 = 열림, 2초 멈추면 닫힘
 │   ├── loadcell.py        로드셀: HX711 읽기, 무게 → 알약 개수
 │   └── cup.py             압력(FSR): 물컵 들었다 놓음
-├── templates/             index(스테이션) · guardian · register · report
+├── templates/             index(스테이션) · guardian · register · report · demo(시연 화면)
+│   └── _app_head.html     앱 설치용 공통 head (아이콘·manifest 연결)
 ├── static/
 │   ├── css/style.css
-│   ├── js/live.js         화면 4개 스크립트 (스테이션은 SSE로 실시간 안내 + 음성)
+│   ├── js/live.js         화면 4개 스크립트 (스테이션은 SSE로 실시간 안내 + 음성) + 앱 설치 버튼
+│   ├── js/sw.js           서비스 워커: 앱 설치, 기기 꺼짐 화면 (/sw.js 주소로 제공)
+│   ├── manifest-guardian.json   보호자 앱 정보 (이름·아이콘·세로)
+│   ├── manifest-station.json    스테이션 앱 정보 (가로·전체 화면)
+│   ├── offline.html       약통에 연결 안 될 때 보여 주는 화면
+│   ├── icons/             앱 아이콘
 │   └── sounds/            chime.wav(안내), alert.wav(경고)
 ├── db/                    medicine.db가 여기에 생김 (git에는 안 올라감)
 ├── test_fake_sensor.py    센서 없이 전체 로직 테스트

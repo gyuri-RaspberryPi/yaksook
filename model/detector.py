@@ -56,6 +56,14 @@ class Detector:
         self.stages_done = set()          # 미복용 단계 알림을 이미 보낸 (날짜, 시간대, 단계)
         self.last_wellness_minute = None
 
+    @locked
+    def reset(self):
+        """시연 초기화: 기다리는 안내와 단계 알림 기록을 모두 지움"""
+        self.pending_approach = None
+        self.last_approach_msg = None
+        self.last_take = None
+        self.stages_done = set()
+
     # ============================================================ 공통 도우미
     def _say(self, g: Guidance, now, guardian=""):
         self.publish({"text": g.text, "level": g.level, "type": g.type, "at": iso(now)})

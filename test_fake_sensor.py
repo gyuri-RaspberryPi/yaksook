@@ -261,5 +261,70 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(self.c.get(path).status_code, 200, path)
 
 
+class LiveTest(unittest.TestCase):
+    def test_activity_and_guidance_ids(self):
+        from model.live import Live
+        lv = Live("simulation")
+        now = t("12:00")
+        self.assertEqual(lv.snapshot(now)["activity"]["state"], "away")
+        lv.sim_near(now)
+        self.assertEqual(lv.snapshot(now)["activity"]["state"], "near")
+        self.assertEqual(lv.snapshot(t("12:01"))["activity"]["state"], "away")   # 30초 지나면 자리 비움
+        lv.set("gyro", lidOpen=True)
+        self.assertEqual(lv.snapshot(now)["activity"]["state"], "lid")
+        lv.set("gyro", lidOpen=False)
+        lv.set("cup", placed=False)
+        self.assertEqual(lv.snapshot(now)["activity"]["state"], "cup")
+        g1 = lv.guidance({"text": "a", "level": "info"})
+        g2 = lv.guidance({"text": "b", "level": "alert"})
+        self.assertGreater(g2["id"], g1["id"])
+        self.assertEqual(lv.snapshot(now)["lastGuidance"]["text"], "b")
+        self.assertEqual(lv.snapshot(now)["log"][0]["text"], "b")             # 최신이 위
+        lv.clear()
+        self.assertIsNone(lv.snapshot(now)["lastGuidance"])
+
+
+class LiveApiTest(unittest.TestCase):
+    def setUp(self):
+        from app import create_app
+        self.tmp = tempfile.mkdtemp()
+        self.app = create_app(os.path.join(self.tmp, "t.db"), demo=True, start_threads=False)
+        self.c = self.app.test_client()
+
+    def test_demo_slot_is_due_now(self):
+        st = self.c.get("/api/records/today").get_json()
+        self.assertIn("due", [x["status"] for x in st["slots"]])
+        self.assertEqual(self.c.get("/api/settings").get_json()["approachCooldownMin"], 1)
+
+    def test_flow_shows_in_live_log(self):
+        self.c.post("/api/sim/approach")
+        live = self.c.get("/api/live").get_json()
+        self.assertEqual(live["activity"]["state"], "near")
+        self.c.post("/api/sim/open")
+        self.assertEqual(self.c.get("/api/live").get_json()["activity"]["state"], "lid")
+        self.c.post("/api/sim/measured?pills=2")
+        live = self.c.get("/api/live").get_json()
+        self.assertEqual(live["lastGuidance"]["type"], "ok")
+        kinds = [x["kind"] for x in live["log"]]
+        self.assertEqual(kinds[:2], ["say", "sensor"])                         # 센서 -> 안내 순서 (최신이 위)
+        first_id = live["lastGuidance"]["id"]
+        self.c.post("/api/sim/measured?pills=2")                               # 중복 복용
+        live = self.c.get("/api/live").get_json()
+        self.assertGreater(live["lastGuidance"]["id"], first_id)
+        self.assertEqual(live["lastGuidance"]["level"], "alert")
+        self.assertIn("alert", [x["kind"] for x in live["log"]])
+        plains = [x["plain"] for x in live["log"] if x["plain"]]
+        self.assertIn("약 2알을 꺼내셨어요", plains)
+
+    def test_reset_and_pages(self):
+        self.c.post("/api/sim/measured?pills=2")
+        self.assertEqual(self.c.get("/api/records/today").get_json()["summary"]["taken"], 1)
+        self.assertTrue(self.c.post("/api/sim/reset").get_json()["ok"])
+        self.assertEqual(self.c.get("/api/records/today").get_json()["summary"]["taken"], 0)
+        self.assertEqual(self.c.get("/api/alerts").get_json()["unreadCount"], 0)
+        self.assertEqual(self.c.post("/api/gyro/zero").status_code, 409)       # 센서 없이 실행 중
+        self.assertEqual(self.c.get("/demo").status_code, 200)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

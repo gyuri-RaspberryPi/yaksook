@@ -9,17 +9,21 @@ import time
 
 
 class Cup:
-    def __init__(self, pin, on_placed):
-        """on_placed(held_sec): 컵을 들었다가 다시 놓았을 때 호출"""
+    def __init__(self, pin, on_placed, on_lifted=None):
+        """on_placed(held_sec): 컵을 들었다가 다시 놓았을 때 호출
+        on_lifted(): 컵을 든 순간 호출 (없어도 됨)"""
         from gpiozero import Button  # 라즈베리파이에서만 필요
         self.button = Button(pin, pull_up=None, active_state=True, bounce_time=0.1)
         self.lifted_at = None
         self.on_placed = on_placed
+        self.on_lifted = on_lifted
         self.button.when_released = self._lifted
         self.button.when_pressed = self._placed
 
     def _lifted(self):
         self.lifted_at = time.time()
+        if self.on_lifted:
+            self.on_lifted()
 
     def _placed(self):
         if self.lifted_at is not None:
