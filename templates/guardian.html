@@ -1,49 +1,70 @@
 <!doctype html>
 <html lang="ko">
+
 <head>
   <meta charset="utf-8">
   <title>약속 - 보호자</title>
-{% with station=False %}{% include "_app_head.html" %}{% endwith %}
+  {% with station=False %}{% include "_app_head.html" %}{% endwith %}
 </head>
+
 <body data-page="guardian">
-  <nav class="topbar">
-    <a class="logo" href="/guardian"><img src="/static/icons/logo-mark.png" alt="">약속</a>
-    <a href="/guardian" class="on">보호자<span class="badge" id="unread" hidden>0</span></a>
-    <a href="/register">처방·설정</a>
-    <a href="/report">리포트</a>
-    <a href="/">스테이션</a>
-    <button class="install" id="installBtn" hidden>앱 설치</button>
-  </nav>
+  {% with who=((name ~ ' 님의 보호자') if name else '보호자') %}{% include "_header.html" %}{% endwith %}
+  <script>
+    // 한국 시간 기준 오늘 날짜 (yy.mm.dd), 자정이 지나면 자동 갱신
+    (function () {
+      function paint() {
+        var o = {};
+        new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: '2-digit', month: '2-digit', day: '2-digit' })
+          .formatToParts(new Date()).forEach(function (x) { o[x.type] = x.value; });
+        var s = o.year + '.' + o.month + '.' + o.day;
+        document.querySelectorAll('[data-today]').forEach(function (e) { e.textContent = s; });
+      }
+      paint(); setInterval(paint, 60000);
+    })();
+  </script>
 
   <main class="wrap">
-    <section class="card">
-      <h2>오늘의 복약 <span class="sub" id="todaySummary"></span></h2>
+    <!-- 확인이 필요한 알림이 있을 때만 나타나는 배너 -->
+    <section class="alert-banner" id="alertBanner" hidden>
+      <div class="ab-title">⚠ 확인이 필요해요</div>
+      <div class="ab-text" id="bannerText"></div>
+      <div class="ab-btns">
+        <button class="btn dark" id="bannerOk" type="button">확인했어요</button>
+        <a class="btn rose" href="#alerts">알림 전체 보기</a>
+      </div>
+    </section>
+
+    <section class="card flush">
+      <h2>오늘 복약 <span class="sub" id="todaySummary"></span></h2>
       <div id="todayList" class="muted">불러오는 중…</div>
     </section>
 
-    <section class="card">
-      <h2>알림 <span class="sub">최근 30개</span></h2>
-      <div id="alertList" class="muted">불러오는 중…</div>
-    </section>
-
-    <div class="grid2">
-      <section class="card">
-        <h2>남은 약</h2>
-        <div id="inventory" class="muted">불러오는 중…</div>
+    <div class="tiles split">
+      <section class="tile">
+        <h3>남은 약</h3>
+        <div class="val" id="inventory">…</div>
       </section>
-      <section class="card">
-        <h2>기기 상태</h2>
-        <div id="health" class="muted">불러오는 중…</div>
+      <section class="tile">
+        <h3>기기 상태</h3>
+        <div class="val" id="health">…</div>
+      </section>
+      <section class="tile">
+        <h3>마지막 움직임</h3>
+        <div class="val" id="lastSeen">…</div>
       </section>
     </div>
 
     <section class="card">
-      <h2>안부 <span class="sub" id="lastSeen"></span></h2>
+      <h2>오늘 움직임</h2>
       <div class="now" id="nowState"><span class="ndot"></span><b>불러오는 중…</b></div>
       <div class="recent" id="recentActs"></div>
-      <div class="bars-title muted">오늘 시간대별 움직임</div>
       <div class="bars" id="bars"></div>
       <div class="axis"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>23시</span></div>
+    </section>
+
+    <section class="card flush" id="alerts">
+      <h2>알림 <span class="sub">최근 30개</span></h2>
+      <div id="alertList" class="muted">불러오는 중…</div>
     </section>
 
     <section class="card">
@@ -64,6 +85,52 @@
       </details>
     </section>
   </main>
+
+  {% with active='home' %}{% include "_tabbar.html" %}{% endwith %}
   <script src="{{ url_for('static', filename='js/live.js') }}"></script>
+  <script>
+    // 날짜: 오늘 날짜(yy.mm.dd)로 표시하고 자정이 지나면 자동으로 바꿉니다
+    (function () {
+      function pad(n) { return String(n).padStart(2, '0'); }
+      function paint() {
+        var d = new Date(), s = String(d.getFullYear()).slice(2) + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+        document.querySelectorAll('[data-today]').forEach(function (e) { e.textContent = s; });
+      }
+      paint(); setInterval(paint, 60000);
+    })();
+
+    // 오늘 복약 상태 표시: 글자(미복용/복용/복용 시간/예정)를 보고 색을 입힙니다
+    (function () {
+      var MAP = { '미복용': 'st-miss', '복용': 'st-ok', '복용 시간': 'st-now', '예정': 'st-wait' };
+      var list = document.getElementById('todayList');
+      function tag() {
+        list.querySelectorAll('*').forEach(function (e) {
+          if (e.children.length) return;
+          var c = MAP[e.textContent.trim()];
+          if (c && !e.classList.contains(c)) e.classList.add('st', c);
+        });
+      }
+      tag();
+      new MutationObserver(tag).observe(list, { childList: true, subtree: true });
+    })();
+  </script>
+  <script>
+    // 안 읽은 알림이 있으면 가장 최근 알림을 위쪽 배너로 보여 줍니다
+    (function () {
+      var b = document.getElementById('alertBanner'), u = document.getElementById('unread'),
+        l = document.getElementById('alertList'), t = document.getElementById('bannerText'),
+        ok = document.getElementById('bannerOk'), seen = '';
+      function sync() {
+        var n = parseInt(u.textContent, 10) || 0, first = l.firstElementChild;
+        var txt = first && !first.classList.contains('muted') ? first.textContent.trim().replace(/\s+/g, ' ') : '';
+        if (!u.hidden && n > 0 && txt && txt !== seen) { t.textContent = txt; b.hidden = false; }
+        else b.hidden = true;
+      }
+      ok.addEventListener('click', function () { seen = t.textContent; b.hidden = true; });
+      new MutationObserver(sync).observe(u, { attributes: true, childList: true, characterData: true, subtree: true });
+      new MutationObserver(sync).observe(l, { childList: true });
+    })();
+  </script>
 </body>
+
 </html>

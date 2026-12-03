@@ -1,0 +1,8 @@
+<header class="app-head">
+    <a class="logo" href="{{ home|default('/guardian') }}"><img src="/static/icons/logo-mark.png" alt="">약속</a>
+    <button class="install" id="installBtn" hidden>앱 설치</button>
+</header>
+<div class="datebar">
+    {% if title %}<div class="date">{{ title }}</div>{% else %}<div class="date" data-today></div>{% endif %}
+    <div class="who">{{ who }}</div>
+</div>

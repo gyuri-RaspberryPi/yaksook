@@ -1,11 +1,15 @@
 <!doctype html>
 <html lang="ko">
+
 <head>
   <meta charset="utf-8">
   <title>약속 - 시연 화면</title>
-{% with station=False %}{% include "_app_head.html" %}{% endwith %}
+  {% with station=False %}{% include "_app_head.html" %}{% endwith %}
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/app-theme.css">
 </head>
 <!-- 발표용 화면: 프로젝터에 띄워 두고 센서 값 -> 판정 -> 안내·알림이 이어지는 모습을 보여 줍니다 -->
+
 <body class="demo" data-page="demo">
   <header class="d-top">
     <a class="logo" href="/guardian"><img src="/static/icons/logo-mark.png" alt="">약속 <small>시연</small></a>
@@ -57,7 +61,9 @@
     <!-- 3. 판정 흐름 -->
     <section class="pane">
       <h3>판정 흐름 <span class="sub">센서 → 안내 → 보호자 알림</span></h3>
-      <div class="d-log" id="dLog"><div class="muted">불러오는 중…</div></div>
+      <div class="d-log" id="dLog">
+        <div class="muted">불러오는 중…</div>
+      </div>
     </section>
   </main>
 
@@ -79,4 +85,5 @@
   <audio id="alarm" src="{{ url_for('static', filename='sounds/alert.wav') }}" preload="auto"></audio>
   <script src="{{ url_for('static', filename='js/live.js') }}"></script>
 </body>
+
 </html>

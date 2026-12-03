@@ -1,0 +1,911 @@
+/* 약속 · 시안 스타일 (style.css 뒤에 불러와서 덮어씁니다) */
+:root {
+    --bg: #f5fcff;
+    --card: #fffffa;
+    --line: #e3e6e8;
+    --ink: #2b2f33;
+    --sub: #8a9096;
+    --blue: #3fa0c4;
+    --sky: #a9dff0;
+    --sky-soft: #dff6fc;
+    --ok-bg: #e3f3e6;
+    --ok: #3b7a4a;
+    --now-bg: #f3f0dc;
+    --now: #7a6a2a;
+    --wait-bg: #e8e8e8;
+    --wait: #7b7b7b;
+    --warn-bg: #fce8e8;
+    --warn-line: #ef9a9a;
+    --warn: #a84b4b;
+    --teal-bg: #e0f7fc;
+    --teal-line: #a8e6f5;
+}
+
+[hidden] {
+    display: none !important
+}
+
+html {
+    background: #eaf4f8
+}
+
+body:not(.demo) {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    padding: 0 0 calc(88px + env(safe-area-inset-bottom));
+}
+
+/* 상단 */
+.app-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: calc(14px + env(safe-area-inset-top)) 20px 0
+}
+
+.app-head .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--ink);
+    text-decoration: none
+}
+
+.app-head .logo img {
+    height: 34px;
+    width: auto
+}
+
+.install {
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px
+}
+
+.datebar {
+    padding: 14px 24px 14px
+}
+
+.datebar .date {
+    font-size: 38px;
+    font-weight: 800;
+    color: #545b61;
+    letter-spacing: -.5px;
+    line-height: 1.1
+}
+
+.datebar .who {
+    margin-top: 4px;
+    font-size: 17px;
+    color: var(--sub)
+}
+
+/* 본문 */
+.wrap {
+    max-width: none;
+    margin: 0;
+    padding: 0 16px;
+    display: grid;
+    gap: 14px
+}
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 18px;
+    margin: 0
+}
+
+.card>h2 {
+    margin: 0 0 12px;
+    font-size: 19px;
+    font-weight: 800;
+    display: flex;
+    align-items: baseline;
+    gap: 8px
+}
+
+.card .sub,
+.sub {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--sub)
+}
+
+.card.flush {
+    padding: 0;
+    overflow: hidden
+}
+
+.card.flush>h2 {
+    margin: 0;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line)
+}
+
+.muted {
+    color: var(--sub);
+    font-size: 14px
+}
+
+.card.flush>.muted,
+.card.flush>#alertList,
+.card.flush>#daily {
+    padding: 14px 20px
+}
+
+.grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px
+}
+
+/* 오늘 복약 · 알림 · 날짜별 행 */
+#todayList,
+#alertList,
+#daily {
+    padding: 0
+}
+
+#todayList>*,
+#alertList>*,
+#daily>* {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+    margin: 0;
+}
+
+#todayList>*:last-child,
+#alertList>*:last-child,
+#daily>*:last-child {
+    border-bottom: 0
+}
+
+#todayList>.muted,
+#alertList>.muted {
+    display: block
+}
+
+.pill,
+.tag,
+.badge-st {
+    display: inline-block;
+    margin-left: auto;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    background: var(--wait-bg);
+    color: var(--wait);
+    white-space: nowrap
+}
+
+.pill.ok,
+.pill.done,
+.tag.ok {
+    background: var(--ok-bg);
+    color: var(--ok)
+}
+
+.pill.now,
+.tag.now {
+    background: var(--now-bg);
+    color: var(--now)
+}
+
+.pill.miss,
+.pill.bad,
+.tag.miss {
+    background: var(--warn-bg);
+    color: var(--warn)
+}
+
+/* 요약 타일 */
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px
+}
+
+.tiles.two {
+    grid-template-columns: 1fr 1fr
+}
+
+.tile,
+.stat {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 12px 14px;
+    min-height: 92px
+}
+
+.tile h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #555
+}
+
+.tile .val {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.35;
+    word-break: keep-all
+}
+
+.stat .num {
+    font-size: 24px;
+    font-weight: 800
+}
+
+.stat .lbl {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--sub)
+}
+
+/* 움직임 */
+.now {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px
+}
+
+.ndot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--blue);
+    display: inline-block
+}
+
+.recent {
+    font-size: 14px;
+    color: var(--sub);
+    margin-bottom: 10px
+}
+
+.bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 110px;
+    border-bottom: 3px dashed var(--sky-soft)
+}
+
+.bars>* {
+    flex: 1;
+    min-height: 4px;
+    background: var(--sky);
+    border-radius: 6px 6px 0 0
+}
+
+.axis {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 12px;
+    color: #555
+}
+
+/* 확인 필요 배너 */
+.alert-banner {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    border-radius: 20px;
+    padding: 16px 18px
+}
+
+.ab-title {
+    font-weight: 800;
+    font-size: 16px
+}
+
+.ab-text {
+    margin: 10px 0 14px;
+    font-size: 15px;
+    line-height: 1.5
+}
+
+.ab-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px
+}
+
+/* 버튼 · 폼 */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 18px;
+    font-size: 16px;
+    font-weight: 700;
+    background: var(--blue);
+    color: #fff;
+    text-decoration: none;
+    cursor: pointer
+}
+
+.btn.dark {
+    background: #3a3a3a;
+    color: #fff
+}
+
+.btn.rose {
+    background: #f5c9c9;
+    color: var(--warn)
+}
+
+.btn.ghost {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line)
+}
+
+.btn.small {
+    padding: 8px 14px;
+    font-size: 14px;
+    border-radius: 12px
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+label {
+    display: block;
+    margin: 12px 0 6px;
+    font-size: 14px;
+    color: #555
+}
+
+label.check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px
+}
+
+input[type=text],
+input[type=number],
+input[type=date],
+input[type=time],
+select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    font-size: 16px
+}
+
+input[type=checkbox] {
+    width: 20px;
+    height: 20px
+}
+
+.step {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line)
+}
+
+.step .n {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--sky-soft);
+    color: var(--blue);
+    font-weight: 800;
+    display: grid;
+    place-items: center
+}
+
+.step .t {
+    flex: 1 1 180px;
+    font-size: 14px
+}
+
+.step input {
+    width: 90px
+}
+
+.formmsg {
+    margin-top: 10px;
+    font-size: 14px;
+    color: var(--ok)
+}
+
+details summary {
+    cursor: pointer;
+    font-weight: 700
+}
+
+/* 하단 탭바 */
+.tabbar {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(480px, 100%);
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: #fff;
+    border-top: 1px solid var(--line);
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom))
+}
+
+.tabbar a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: #9a9a9a;
+    text-decoration: none
+}
+
+.tabbar svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round
+}
+
+.tabbar a.on {
+    color: #3a3a3a;
+    font-weight: 700
+}
+
+.tabbar .badge {
+    position: absolute;
+    top: -4px;
+    left: calc(50% + 6px);
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #e45b5b;
+    color: #fff;
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center
+}
+
+/* ───── 스테이션(어르신) 화면 ───── */
+body.station {
+    display: block;
+    height: auto;
+    min-height: 100vh;
+    max-width: 480px;
+    margin: 0 auto;
+    overflow: auto;
+    background: var(--bg);
+    color: #000;
+    padding: 0 0 calc(28px + env(safe-area-inset-bottom));
+}
+
+.st-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline
+}
+
+.st-date {
+    font-size: 40px;
+    font-weight: 800;
+    color: #545b61
+}
+
+body.station #clock {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--sub)
+}
+
+.st-name {
+    margin-top: 4px;
+    font-size: 20px;
+    color: var(--sub)
+}
+
+body.station #today {
+    font-size: 16px;
+    color: var(--sub);
+    margin-bottom: 14px
+}
+
+.now-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 20px 22px;
+    margin-bottom: 14px
+}
+
+.nc-label {
+    font-size: 22px;
+    font-weight: 800
+}
+
+.nc-name {
+    margin: 6px 0 10px;
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--blue)
+}
+
+.nc-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 14px
+}
+
+.nc-pills svg {
+    width: 72px;
+    height: 72px;
+    flex: none
+}
+
+.nc-how {
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.4
+}
+
+body.station #msg {
+    background: var(--teal-bg);
+    border: 1px solid var(--teal-line);
+    border-radius: 22px;
+    padding: 22px;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.45;
+    margin: 0 0 14px;
+    text-align: left;
+    word-break: keep-all
+}
+
+.st-slots {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 22px
+}
+
+.st-slots>* {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 14px 12px;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.35
+}
+
+.speak {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border: 0;
+    background: transparent;
+    padding: 6px 4px;
+    font-size: 22px;
+    font-weight: 800;
+    color: #111;
+    cursor: pointer
+}
+
+.speak svg {
+    width: 44px;
+    height: 44px;
+    fill: #111;
+    stroke: #111;
+    stroke-width: 1.6;
+    stroke-linecap: round
+}
+
+/* 오늘 복약 상태 글자 (12px · Noto Sans KR · 400) */
+.st {
+    display: inline-block;
+    margin-left: auto;
+    padding: 4px 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    word-wrap: break-word
+}
+
+.st-miss {
+    color: #6B1E1F;
+    background: #fce8e8
+}
+
+.st-ok {
+    color: #1E6B3F;
+    background: #e3f3e6
+}
+
+.st-now {
+    color: #7A4A00;
+    background: #fdf0d5
+}
+
+.st-wait {
+    color: #6B6B6B;
+    background: #ececec
+}
+
+/* 남은 약·마지막 움직임: 왼쪽 위/아래, 기기 상태: 오른쪽 세로로 길게 */
+.tiles.split {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+        "remain health"
+        "last   health";
+}
+
+.tiles.split>:nth-child(1) {
+    grid-area: remain
+}
+
+.tiles.split>:nth-child(2) {
+    grid-area: health
+}
+
+.tiles.split>:nth-child(3) {
+    grid-area: last
+}
+
+.tiles.split .tile {
+    min-height: 0
+}
+
+/* ───── 스테이션(어르신) 화면 ───── */
+body.station {
+    display: block;
+    height: auto;
+    min-height: 100vh;
+    max-width: 480px;
+    margin: 0 auto;
+    overflow: auto;
+    background: var(--bg);
+    color: #000;
+    padding: 0 0 calc(96px + env(safe-area-inset-bottom));
+}
+
+.now-card {
+    padding: 20px 22px
+}
+
+.nc-label {
+    font-size: 22px;
+    font-weight: 800
+}
+
+.nc-name {
+    margin: 6px 0 12px;
+    font-size: 34px;
+    font-weight: 800;
+    color: #3fa0c4
+}
+
+.nc-pills {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px
+}
+
+.nc-pills svg {
+    width: 72px;
+    height: 72px
+}
+
+.nc-how {
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.4
+}
+
+body.station #msg {
+    background: #e0f7fc;
+    border: 1px solid #a8e6f5;
+    border-radius: 20px;
+    padding: 22px;
+    margin: 0;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.5;
+    text-align: left;
+    word-break: keep-all
+}
+
+.st-slots {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px
+}
+
+.st-slots>* {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 14px;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.3;
+    color: #000
+}
+
+.st-slots>* :is(span, time, small, em, i) {
+    display: block;
+    color: #3fa0c4
+}
+
+.speak {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border: 0;
+    background: transparent;
+    padding: 18px 4px 6px;
+    font-size: 22px;
+    font-weight: 800;
+    color: #000;
+    cursor: pointer
+}
+
+.speak svg {
+    width: 44px;
+    height: 44px;
+    fill: #000;
+    stroke: #000;
+    stroke-width: 1.6;
+    stroke-linecap: round
+}
+
+/* ───── 폰 화면 맞춤 (공통) ───── */
+*,
+*::before,
+*::after {
+    box-sizing: border-box
+}
+
+html {
+    -webkit-text-size-adjust: 100%
+}
+
+body:not(.demo) {
+    overflow-x: hidden
+}
+
+.wrap>* {
+    min-width: 0
+}
+
+.datebar .date {
+    font-size: clamp(30px, 9vw, 38px)
+}
+
+/* 입력칸이 겹치지 않게 */
+input[type=text],
+input[type=number],
+input[type=date],
+input[type=time],
+select {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    margin: 0;
+    text-align: left;
+    -webkit-appearance: none;
+    appearance: none
+}
+
+input[type=checkbox] {
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    flex: none;
+    margin: 0
+}
+
+.grid2>* {
+    min-width: 0
+}
+
+.grid2 label {
+    font-size: 13px;
+    line-height: 1.35
+}
+
+@media (max-width:430px) {
+    #settingsForm .grid2 {
+        grid-template-columns: 1fr
+    }
+}
+
+/* 복약 시간대 줄(이름·시각·알 수) */
+#slotRows>* {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px
+}
+
+#slotRows input {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto
+}
+
+#slotRows input[type=time] {
+    flex: 1.5 1 0
+}
+
+#slotRows input[type=number] {
+    flex: .8 1 0
+}
+
+#slotRows button {
+    flex: none
+}
+
+/* 보정 단계 */
+.step input {
+    display: inline-block;
+    width: 90px
+}
+
+.row .btn {
+    flex: none
+}
+
+/* 어르신 화면: 폰 너비에 맞춰 글자 크기 조절 */
+body.station #msg {
+    font-size: clamp(22px, 6.4vw, 28px)
+}
+
+.st-slots>* {
+    font-size: clamp(17px, 5.2vw, 22px);
+    padding: 12px
+}
+
+.nc-name {
+    font-size: clamp(28px, 8vw, 34px)
+}
+
+.nc-how {
+    font-size: clamp(22px, 6.4vw, 26px)
+}

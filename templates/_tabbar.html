@@ -1,0 +1,22 @@
+{# 하단 탭바. 사용: {% with active='home' %}{% include "_tabbar.html" %}{% endwith %}
+active = home | log | alert | my #}
+<nav class="tabbar">
+    <a href="/guardian" class="{{ 'on' if active == 'home' }}">
+        <svg viewBox="0 0 24 24">
+            <path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+        </svg><span>홈</span></a>
+    <a href="/report" class="{{ 'on' if active == 'log' }}">
+        <svg viewBox="0 0 24 24">
+            <path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" />
+        </svg><span>기록</span></a>
+    <a href="/guardian#alerts" class="{{ 'on' if active == 'alert' }}">
+        <svg viewBox="0 0 24 24">
+            <path d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 21h4" />
+        </svg><span>알림</span>
+        <span class="badge" id="unread" hidden>0</span></a>
+    <a href="/register" class="{{ 'on' if active == 'my' }}">
+        <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+        </svg><span>마이</span></a>
+</nav>

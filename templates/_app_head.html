@@ -1,13 +1,44 @@
 {# 앱(PWA)으로 설치되게 하는 공통 head. 각 화면에서 include 합니다.
-   station 화면은 manifest-station.json(가로·전체화면), 나머지는 manifest-guardian.json #}
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#a9d6f2">
-  <link rel="manifest" href="{{ url_for('static', filename='manifest-station.json' if station else 'manifest-guardian.json') }}">
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon.png') }}">
-  <!-- 아이폰: 사파리 공유 → 홈 화면에 추가 하면 주소창 없는 앱으로 열림 -->
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="{{ '약속 스테이션' if station else '약속' }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+station 화면은 manifest-station.json(가로·전체화면), 나머지는 manifest-guardian.json #}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5fcff">
+<link rel="manifest"
+   href="{{ url_for('static', filename='manifest-station.json' if station else 'manifest-guardian.json') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon.png') }}">
+<!-- 아이폰: 사파리 공유 → 홈 화면에 추가 하면 주소창 없는 앱으로 열림 -->
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="{{ '약속 스테이션' if station else '약속' }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app-theme.css') }}">
+<script>
+   document.addEventListener('DOMContentLoaded', function () {
+      // 날짜: 한국 시간 기준 yy.mm.dd, 자정이 지나면 자동 갱신 ([data-today] 요소에 표시)
+      function paint() {
+         var o = {};
+         new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: '2-digit', month: '2-digit', day: '2-digit' })
+            .formatToParts(new Date()).forEach(function (x) { o[x.type] = x.value; });
+         var s = o.year + '.' + o.month + '.' + o.day;
+         document.querySelectorAll('[data-today]').forEach(function (e) { e.textContent = s; });
+      }
+      paint(); setInterval(paint, 60000);
+
+      // 복약 상태 글자(미복용/복용/복용 시간/예정)에 색 입히기
+      var MAP = { '미복용': 'st-miss', '복용': 'st-ok', '복용 시간': 'st-now', '예정': 'st-wait' };
+      ['todayList', 'daily', 'slots'].forEach(function (id) {
+         var box = document.getElementById(id);
+         if (!box) return;
+         function tag() {
+            box.querySelectorAll('*').forEach(function (e) {
+               if (e.children.length) return;
+               var c = MAP[e.textContent.trim()];
+               if (c && !e.classList.contains(c)) e.classList.add('st', c);
+            });
+         }
+         tag();
+         new MutationObserver(tag).observe(box, { childList: true, subtree: true });
+      });
+   });
+</script>
